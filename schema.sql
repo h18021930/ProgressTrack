@@ -1,4 +1,4 @@
--- Run once in Supabase SQL editor. Create editor accounts in Authentication first.
+-- Run once in Supabase SQL editor. Create the shared editor account in Authentication first.
 create table public.members (
   id uuid primary key references auth.users(id) on delete cascade,
   role text not null check(role in ('owner','viewer'))
@@ -16,8 +16,8 @@ create table public.activities (
   created_at timestamptz not null default now()
 );
 
-create table public.presence_status (
-  owner_id uuid primary key references auth.users(id) on delete cascade,
+create table public.shared_presence (
+  id smallint primary key default 1 check(id = 1),
   is_working boolean not null default false,
   mode text not null default 'Not working' check(length(mode) between 1 and 80),
   started_at timestamptz,
@@ -27,16 +27,16 @@ create table public.presence_status (
 
 alter table public.members enable row level security;
 alter table public.activities enable row level security;
-alter table public.presence_status enable row level security;
+alter table public.shared_presence enable row level security;
 
-revoke all on public.members, public.activities, public.presence_status from anon, authenticated;
+revoke all on public.members, public.activities, public.shared_presence from anon, authenticated;
 
 grant select on public.members to authenticated;
 grant select on public.activities to anon, authenticated;
 grant delete on public.activities to authenticated;
 grant insert (owner_id, category, title, occurred_at, minutes, status, notes) on public.activities to authenticated;
-grant select on public.presence_status to anon, authenticated;
-grant insert, update on public.presence_status to authenticated;
+grant select on public.shared_presence to anon, authenticated;
+grant insert, update on public.shared_presence to authenticated;
 
 create policy own_membership
 on public.members for select to authenticated
@@ -59,30 +59,27 @@ using (
   exists (select 1 from public.members where id = auth.uid() and role = 'owner')
 );
 
-create policy read_presence
-on public.presence_status for select to anon, authenticated
+create policy read_shared_presence
+on public.shared_presence for select to anon, authenticated
 using (true);
 
-create policy owner_insert_presence
-on public.presence_status for insert to authenticated
+create policy owner_insert_shared_presence
+on public.shared_presence for insert to authenticated
 with check (
-  owner_id = auth.uid()
-  and exists (select 1 from public.members where id = auth.uid() and role = 'owner')
+  exists (select 1 from public.members where id = auth.uid() and role = 'owner')
 );
 
-create policy owner_update_presence
-on public.presence_status for update to authenticated
+create policy owner_update_shared_presence
+on public.shared_presence for update to authenticated
 using (
-  owner_id = auth.uid()
-  and exists (select 1 from public.members where id = auth.uid() and role = 'owner')
+  exists (select 1 from public.members where id = auth.uid() and role = 'owner')
 )
 with check (
-  owner_id = auth.uid()
-  and exists (select 1 from public.members where id = auth.uid() and role = 'owner')
+  exists (select 1 from public.members where id = auth.uid() and role = 'owner')
 );
 
 alter publication supabase_realtime add table public.activities;
-alter publication supabase_realtime add table public.presence_status;
+alter publication supabase_realtime add table public.shared_presence;
 
--- Replace the example email below and run once for each editor account.
--- insert into public.members(id, role) select id, 'owner' from auth.users where email = 'editor@example.com';
+-- Replace the example email below, then run the statement separately.
+-- insert into public.members(id, role) select id, 'owner' from auth.users where email = 'your-email@example.com';

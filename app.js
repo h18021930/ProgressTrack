@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_LOGIN_EMAIL } from './config.js';
 
 const $ = id => document.getElementById(id);
 const cats = ['Job application', 'Studying', 'Course', 'Work programme', 'Other application', 'Other work'];
@@ -64,7 +64,7 @@ async function subscribe() {
   }
   channel = db.channel('progress-live')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'activities' }, () => load())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'presence_status' }, () => loadPresence())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_presence' }, () => loadPresence())
     .subscribe();
 }
 
@@ -77,7 +77,7 @@ async function init() {
   $('today').textContent = fmt(new Date()) + ' · UK time';
   updateAccess();
 
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_LOGIN_EMAIL) {
     msg('Shared dashboard is not configured. Add the Supabase settings in config.js.');
     $('editSignIn').disabled = true;
     return;
@@ -108,11 +108,9 @@ $('login').onsubmit = async e => {
   if (!db) return authmsg('Shared sync is not configured.');
 
   const form = e.target;
-  const credentials = new FormData(form);
-  const email = credentials.get('email');
-  const password = credentials.get('password');
-  if (typeof email !== 'string' || typeof password !== 'string') {
-    authmsg('Enter your email and password.');
+  const password = new FormData(form).get('password');
+  if (typeof password !== 'string') {
+    authmsg('Enter the shared password.');
     return;
   }
   $('loginSubmit').disabled = true;
@@ -120,7 +118,7 @@ $('login').onsubmit = async e => {
 
   try {
     const { data, error } = await db.auth.signInWithPassword({
-      email: email.trim(),
+      email: SUPABASE_LOGIN_EMAIL,
       password
     });
     if (error) throw error;
@@ -197,8 +195,7 @@ async function loadActivities() {
 async function loadPresence() {
   if (!db) return;
 
-  let query = db.from('presence_status').select('*').limit(1);
-  if (role === 'owner' && user) query = query.eq('owner_id', user.id);
+  const query = db.from('shared_presence').select('*').eq('id', 1);
   const { data, error } = await query.maybeSingle();
   if (error) {
     msg(error.message);
@@ -300,7 +297,7 @@ async function updatePresence(isWorking, mode = 'Focused work') {
     updated_at: new Date().toISOString()
   };
 
-  const { error } = await db.from('presence_status').upsert({ owner_id: user.id, ...payload }, { onConflict: 'owner_id' });
+  const { error } = await db.from('shared_presence').upsert({ id: 1, ...payload }, { onConflict: 'id' });
   if (error) return msg(error.message);
   presence = payload;
   renderPresence();
