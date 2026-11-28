@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_LOGIN_EMAIL } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 const $ = id => document.getElementById(id);
 const cats = ['Job application', 'Studying', 'Course', 'Work programme', 'Other application', 'Other work'];
@@ -44,10 +44,28 @@ function authmsg(t) { $('authmsg').textContent = t; }
 
 function showAuth(message = '') {
   $('auth').hidden = false;
-  $('app').hidden = true;
-  $('signOut').hidden = true;
   $('loginSubmit').disabled = !db;
   authmsg(message);
+}
+
+function updateAccess() {
+  const canEdit = role === 'owner' && !!user;
+  $('editor').hidden = !canEdit;
+  document.querySelectorAll('.owner-only').forEach(node => node.hidden = !canEdit);
+  $('editSignIn').hidden = canEdit;
+  $('signOut').hidden = !canEdit;
+}
+
+async function subscribe() {
+  if (!db) return;
+  if (channel) {
+    await db.removeChannel(channel);
+    channel = null;
+  }
+  channel = db.channel('progress-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'activities' }, () => load())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'presence_status' }, () => loadPresence())
+    .subscribe();
 }
 
 async function init() {
@@ -56,42 +74,62 @@ async function init() {
     o.value = c;
     $('filter').append(o);
   }
+  $('today').textContent = fmt(new Date()) + ' · UK time';
+  updateAccess();
 
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_LOGIN_EMAIL) {
-    showAuth('Shared sync is not configured. Add the Supabase URL, public anon key, and login email in config.js.');
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    msg('Shared dashboard is not configured. Add the Supabase settings in config.js.');
+    $('editSignIn').disabled = true;
     return;
   }
 
   try {
     const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
     db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    $('editSignIn').disabled = false;
     const { data, error } = await db.auth.getSession();
     if (error) throw error;
     if (data.session) await enter(data.session.user);
-    else showAuth();
+    await load();
+    await subscribe();
   } catch (e) {
-    showAuth(`Could not connect to shared storage: ${e.message}`);
+    msg(`Could not connect to shared storage: ${e.message}`);
   }
 }
+
+$('editSignIn').onclick = () => showAuth();
+$('cancelLogin').onclick = () => {
+  $('auth').hidden = true;
+  authmsg('');
+};
 
 $('login').onsubmit = async e => {
   e.preventDefault();
   if (!db) return authmsg('Shared sync is not configured.');
 
   const form = e.target;
-  const password = new FormData(form).get('password');
+  const credentials = new FormData(form);
+  const email = credentials.get('email');
+  const password = credentials.get('password');
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    authmsg('Enter your email and password.');
+    return;
+  }
   $('loginSubmit').disabled = true;
   authmsg('Signing in...');
 
   try {
     const { data, error } = await db.auth.signInWithPassword({
-      email: SUPABASE_LOGIN_EMAIL,
+      email: email.trim(),
       password
     });
     if (error) throw error;
     if (!data.user) throw Error('Sign-in returned no user.');
-    form.reset();
-    await enter(data.user);
+    if (await enter(data.user)) {
+      form.reset();
+      await load();
+      await subscribe();
+    }
   } catch (e) {
     authmsg(e.message);
   } finally {
@@ -100,46 +138,35 @@ $('login').onsubmit = async e => {
 };
 
 $('signOut').onclick = async () => {
-  if (channel) {
-    await db.removeChannel(channel);
-    channel = null;
-  }
   const { error } = await db.auth.signOut();
   if (error) return msg(error.message);
   user = null;
   role = null;
-  records = [];
-  showAuth('You have signed out.');
+  updateAccess();
+  $('auth').hidden = true;
+  await load();
+  await subscribe();
+  msg('Signed out. The dashboard remains viewable.');
 };
 
 async function enter(u) {
-  user = u;
   const { data, error } = await db.from('members').select('role').eq('id', u.id).single();
   if (error || !data || data.role !== 'owner') {
-    await db.auth.signOut();
+    const { error: signOutError } = await db.auth.signOut();
+    if (signOutError) throw signOutError;
     user = null;
     role = null;
-    showAuth(error ? `Access check failed: ${error.message}` : 'The shared password account must have the owner role.');
-    return;
+    updateAccess();
+    showAuth(error ? `Access check failed: ${error.message}` : 'This account does not have editor access.');
+    return false;
   }
+  user = u;
   role = data.role;
-  show();
-  await load();
-
-  channel = db.channel('progress-live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'activities' }, () => load())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'presence_status' }, () => loadPresence())
-    .subscribe();
-}
-
-function show() {
+  updateAccess();
   $('auth').hidden = true;
-  $('app').hidden = false;
-  $('signOut').hidden = false;
-  $('editor').hidden = role !== 'owner';
-  document.querySelectorAll('.owner-only').forEach(node => node.hidden = role !== 'owner');
-  $('today').textContent = fmt(new Date()) + ' · UK time';
+  authmsg('');
   $('entry').occurred.value = localInput(new Date());
+  return true;
 }
 
 async function load() {
@@ -168,10 +195,10 @@ async function loadActivities() {
 }
 
 async function loadPresence() {
-  if (!db || !user) return;
+  if (!db) return;
 
   let query = db.from('presence_status').select('*').limit(1);
-  if (role === 'owner') query = query.eq('owner_id', user.id);
+  if (role === 'owner' && user) query = query.eq('owner_id', user.id);
   const { data, error } = await query.maybeSingle();
   if (error) {
     msg(error.message);
@@ -264,6 +291,8 @@ function renderPresence() {
 }
 
 async function updatePresence(isWorking, mode = 'Focused work') {
+  if (role !== 'owner' || !user) return msg('Sign in to edit the dashboard.');
+
   const payload = {
     is_working: !!isWorking,
     mode: isWorking ? mode : 'Not working',
@@ -278,6 +307,7 @@ async function updatePresence(isWorking, mode = 'Focused work') {
 }
 
 async function remove(id) {
+  if (role !== 'owner' || !user) return msg('Sign in to edit the dashboard.');
   if (!confirm('Delete this activity?')) return;
   const { error } = await db.from('activities').delete().eq('id', id);
   if (error) return msg(error.message);
@@ -286,6 +316,7 @@ async function remove(id) {
 
 $('entry').onsubmit = async e => {
   e.preventDefault();
+  if (role !== 'owner' || !user) return msg('Sign in to edit the dashboard.');
   const f = new FormData(e.target);
   try {
     const r = {

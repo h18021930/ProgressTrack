@@ -41,6 +41,7 @@ header{
 }
 header b{font-size:22px;color:#6f517d;letter-spacing:.02em}
 header small{color:#8b7da5;margin-left:12px}
+.header-actions{display:flex;gap:10px}
 main{max-width:1220px;margin:auto;padding:34px 20px 48px}
 
 h1{font-size:34px;line-height:1.08;margin:10px 0 12px;color:#5d4e75}

@@ -14,22 +14,27 @@
       <b>✦ ProgressTrack</b>
       <small>Baba, Maa &amp; Humayra</small>
     </div>
-    <button id="signOut" class="secondary" type="button" hidden>Sign out</button>
+    <div class="header-actions">
+      <button id="editSignIn" class="secondary" type="button">Sign in to edit</button>
+      <button id="signOut" class="secondary" type="button" hidden>Sign out</button>
+    </div>
   </header>
 
   <main>
-    <section id="auth" class="panel auth-card">
-      <p class="eyebrow">Shared family dashboard</p>
-      <h1>Welcome back</h1>
-      <p>Enter the shared password to see and update Humayra's progress. Anyone with this password can edit the shared dashboard.</p>
+    <section id="auth" class="panel auth-card" hidden>
+      <p class="eyebrow">Editor access</p>
+      <h2>Sign in to edit updates</h2>
+      <p>The dashboard is viewable without signing in. Use an approved editor account to manage activities.</p>
       <form id="login">
+        <label>Email<input name="email" type="email" required autocomplete="username"></label>
         <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
         <button id="loginSubmit" type="submit">Sign in</button>
       </form>
       <p id="authmsg" role="status" aria-live="polite"></p>
+      <button id="cancelLogin" class="secondary" type="button">Cancel</button>
     </section>
 
-    <div id="app" hidden>
+    <div id="app">
       <section class="panel update-banner" id="statusPanel">
         <div class="status-copy">
           <p class="eyebrow">Baba's updates</p>
@@ -39,7 +44,7 @@
             <span class="pill" id="workingPill">Offline</span>
             <span class="pill ghost" id="workingMode">Not working</span>
           </div>
-          <div class="actions owner-only" id="ownerStatusActions">
+          <div class="actions owner-only" id="ownerStatusActions" hidden>
             <button id="focusStart" type="button">I'm working</button>
             <button id="focusStop" type="button" class="secondary">I'm taking a break</button>
           </div>
@@ -68,7 +73,7 @@
         <div id="stats" class="stats"></div>
 
         <div class="layout">
-          <section class="panel" id="editor">
+          <section class="panel" id="editor" hidden>
             <h2>Log activity</h2>
             <form id="entry">
               <label>Category
