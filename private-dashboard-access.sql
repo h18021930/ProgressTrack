@@ -1,9 +1,22 @@
-grant select on public.activities to anon, authenticated;
+-- Run once on a project created with the earlier schema.
+revoke all on public.members from anon;
+
+revoke all on public.activities from anon;
+grant select, delete on public.activities to authenticated;
+grant insert (owner_id, category, title, occurred_at, minutes, status, notes)
+  on public.activities to authenticated;
 
 drop policy if exists read_activities on public.activities;
+drop policy if exists public_read_activities on public.activities;
 create policy read_activities
-on public.activities for select to anon, authenticated
-using (true);
+on public.activities for select to authenticated
+using (
+  exists (
+    select 1 from public.members
+    where id = auth.uid()
+      and role in ('owner', 'viewer')
+  )
+);
 
 create table if not exists public.shared_presence (
   id smallint primary key default 1 check(id = 1),
@@ -16,13 +29,19 @@ create table if not exists public.shared_presence (
 
 alter table public.shared_presence enable row level security;
 revoke all on public.shared_presence from anon, authenticated;
-grant select on public.shared_presence to anon, authenticated;
-grant insert, update on public.shared_presence to authenticated;
+grant select, insert, update on public.shared_presence to authenticated;
 
 drop policy if exists read_shared_presence on public.shared_presence;
+drop policy if exists public_read_shared_presence on public.shared_presence;
 create policy read_shared_presence
-on public.shared_presence for select to anon, authenticated
-using (true);
+on public.shared_presence for select to authenticated
+using (
+  exists (
+    select 1 from public.members
+    where id = auth.uid()
+      and role in ('owner', 'viewer')
+  )
+);
 
 drop policy if exists owner_insert_shared_presence on public.shared_presence;
 create policy owner_insert_shared_presence

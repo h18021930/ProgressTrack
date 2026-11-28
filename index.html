@@ -15,25 +15,23 @@
       <small>Baba, Maa &amp; Humayra</small>
     </div>
     <div class="header-actions">
-      <button id="editSignIn" class="secondary" type="button">Sign in to edit</button>
       <button id="signOut" class="secondary" type="button" hidden>Sign out</button>
     </div>
   </header>
 
   <main>
-    <section id="auth" class="panel auth-card" hidden>
-      <p class="eyebrow">Editor access</p>
-      <h2>Sign in to edit updates</h2>
-      <p>The dashboard is viewable without signing in. Enter the shared password to manage activities.</p>
+    <section id="auth" class="panel auth-card">
+      <p class="eyebrow">Family dashboard</p>
+      <h1>Sign in</h1>
+      <p>Enter the shared password to view and update the dashboard.</p>
       <form id="login">
         <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
         <button id="loginSubmit" type="submit">Sign in</button>
       </form>
       <p id="authmsg" role="status" aria-live="polite"></p>
-      <button id="cancelLogin" class="secondary" type="button">Cancel</button>
     </section>
 
-    <div id="app">
+    <div id="app" hidden>
       <section class="panel update-banner" id="statusPanel">
         <div class="status-copy">
           <p class="eyebrow">Baba's updates</p>

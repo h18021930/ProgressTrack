@@ -44,6 +44,7 @@ function authmsg(t) { $('authmsg').textContent = t; }
 
 function showAuth(message = '') {
   $('auth').hidden = false;
+  $('app').hidden = true;
   $('loginSubmit').disabled = !db;
   authmsg(message);
 }
@@ -52,7 +53,6 @@ function updateAccess() {
   const canEdit = role === 'owner' && !!user;
   $('editor').hidden = !canEdit;
   document.querySelectorAll('.owner-only').forEach(node => node.hidden = !canEdit);
-  $('editSignIn').hidden = canEdit;
   $('signOut').hidden = !canEdit;
 }
 
@@ -78,30 +78,25 @@ async function init() {
   updateAccess();
 
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_LOGIN_EMAIL) {
-    msg('Shared dashboard is not configured. Add the Supabase settings in config.js.');
-    $('editSignIn').disabled = true;
+    showAuth('Sign-in is not configured. Add the Supabase settings in config.js.');
     return;
   }
 
   try {
     const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
     db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    $('editSignIn').disabled = false;
     const { data, error } = await db.auth.getSession();
     if (error) throw error;
-    if (data.session) await enter(data.session.user);
-    await load();
-    await subscribe();
+    if (!data.session) {
+      showAuth();
+    } else if (await enter(data.session.user)) {
+      await load();
+      await subscribe();
+    }
   } catch (e) {
-    msg(`Could not connect to shared storage: ${e.message}`);
+    showAuth(`Could not connect to shared storage: ${e.message}`);
   }
 }
-
-$('editSignIn').onclick = () => showAuth();
-$('cancelLogin').onclick = () => {
-  $('auth').hidden = true;
-  authmsg('');
-};
 
 $('login').onsubmit = async e => {
   e.preventDefault();
@@ -136,15 +131,16 @@ $('login').onsubmit = async e => {
 };
 
 $('signOut').onclick = async () => {
+  if (channel) {
+    await db.removeChannel(channel);
+    channel = null;
+  }
   const { error } = await db.auth.signOut();
   if (error) return msg(error.message);
   user = null;
   role = null;
   updateAccess();
-  $('auth').hidden = true;
-  await load();
-  await subscribe();
-  msg('Signed out. The dashboard remains viewable.');
+  showAuth('You have signed out.');
 };
 
 async function enter(u) {
@@ -162,6 +158,7 @@ async function enter(u) {
   role = data.role;
   updateAccess();
   $('auth').hidden = true;
+  $('app').hidden = false;
   authmsg('');
   $('entry').occurred.value = localInput(new Date());
   return true;

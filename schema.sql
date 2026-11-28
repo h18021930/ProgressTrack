@@ -32,10 +32,10 @@ alter table public.shared_presence enable row level security;
 revoke all on public.members, public.activities, public.shared_presence from anon, authenticated;
 
 grant select on public.members to authenticated;
-grant select on public.activities to anon, authenticated;
+grant select on public.activities to authenticated;
 grant delete on public.activities to authenticated;
 grant insert (owner_id, category, title, occurred_at, minutes, status, notes) on public.activities to authenticated;
-grant select on public.shared_presence to anon, authenticated;
+grant select on public.shared_presence to authenticated;
 grant insert, update on public.shared_presence to authenticated;
 
 create policy own_membership
@@ -43,8 +43,14 @@ on public.members for select to authenticated
 using (id = auth.uid());
 
 create policy read_activities
-on public.activities for select to anon, authenticated
-using (true);
+on public.activities for select to authenticated
+using (
+  exists (
+    select 1 from public.members
+    where id = auth.uid()
+      and role in ('owner', 'viewer')
+  )
+);
 
 create policy insert_activities
 on public.activities for insert to authenticated
@@ -60,8 +66,14 @@ using (
 );
 
 create policy read_shared_presence
-on public.shared_presence for select to anon, authenticated
-using (true);
+on public.shared_presence for select to authenticated
+using (
+  exists (
+    select 1 from public.members
+    where id = auth.uid()
+      and role in ('owner', 'viewer')
+  )
+);
 
 create policy owner_insert_shared_presence
 on public.shared_presence for insert to authenticated
