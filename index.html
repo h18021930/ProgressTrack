@@ -14,10 +14,22 @@
       <b>✦ ProgressTrack</b>
       <small>Baba, Maa &amp; Humayra</small>
     </div>
+    <button id="signOut" class="secondary" type="button" hidden>Sign out</button>
   </header>
 
   <main>
-    <div id="app">
+    <section id="auth" class="panel auth-card">
+      <p class="eyebrow">Shared family dashboard</p>
+      <h1>Welcome back</h1>
+      <p>Enter the shared password to see and update Humayra's progress. Anyone with this password can edit the shared dashboard.</p>
+      <form id="login">
+        <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+        <button id="loginSubmit" type="submit">Sign in</button>
+      </form>
+      <p id="authmsg" role="status" aria-live="polite"></p>
+    </section>
+
+    <div id="app" hidden>
       <section class="panel update-banner" id="statusPanel">
         <div class="status-copy">
           <p class="eyebrow">Baba's updates</p>

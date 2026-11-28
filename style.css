@@ -56,6 +56,9 @@ a{color:inherit}
   box-shadow:var(--shadow);
   backdrop-filter:blur(14px);
 }
+.auth-card{max-width:520px;margin:6vh auto}
+.auth-card form{margin-top:22px}
+#authmsg{min-height:1.4em}
 .activity-section{
   border-top:1px solid rgba(224,208,234,.75);
   margin-top:28px;

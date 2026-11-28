@@ -1,4 +1,4 @@
--- Run once in Supabase SQL editor. Create both users in Authentication first.
+-- Run once in Supabase SQL editor. Create the shared owner account in Authentication first.
 create table public.members (
   id uuid primary key references auth.users(id) on delete cascade,
   role text not null check(role in ('owner','viewer'))
@@ -91,6 +91,5 @@ with check (
 alter publication supabase_realtime add table public.activities;
 alter publication supabase_realtime add table public.presence_status;
 
--- Replace the example email addresses below, then run the statements separately.
+-- Replace the example email below, then run the statement separately.
 -- insert into public.members(id, role) select id, 'owner' from auth.users where email = 'your-email@example.com';
--- insert into public.members(id, role) select id, 'viewer' from auth.users where email = 'dad-email@example.com';

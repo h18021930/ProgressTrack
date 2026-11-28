@@ -1,9 +1,9 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_LOGIN_EMAIL } from './config.js';
 
 const $ = id => document.getElementById(id);
 const cats = ['Job application', 'Studying', 'Course', 'Work programme', 'Other application', 'Other work'];
 
-let db, user, role, demo = false, records = [], started = null, interval, channel;
+let db, user, role, records = [], started = null, interval, channel;
 let presence = { is_working: false, mode: 'Not working', started_at: null, updated_at: null };
 
 const fmt = d => new Intl.DateTimeFormat('en-GB', {
@@ -40,6 +40,15 @@ function el(tag, text, cls) {
 }
 
 function msg(t) { $('msg').textContent = t; }
+function authmsg(t) { $('authmsg').textContent = t; }
+
+function showAuth(message = '') {
+  $('auth').hidden = false;
+  $('app').hidden = true;
+  $('signOut').hidden = true;
+  $('loginSubmit').disabled = !db;
+  authmsg(message);
+}
 
 async function init() {
   for (const c of cats) {
@@ -48,42 +57,69 @@ async function init() {
     $('filter').append(o);
   }
 
-  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-    try {
-      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-      db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      const { data } = await db.auth.getSession();
-      if (data.session) await enter(data.session.user);
-      else {
-        demo = true;
-        role = 'owner';
-        show();
-        await load();
-      }
-    } catch (e) {
-      demo = true;
-      role = 'owner';
-      show();
-      await load();
-      msg(e.message);
-    }
-  } else {
-    demo = true;
-    role = 'owner';
-    show();
-    await load();
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_LOGIN_EMAIL) {
+    showAuth('Shared sync is not configured. Add the Supabase URL, public anon key, and login email in config.js.');
+    return;
+  }
+
+  try {
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+    db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { data, error } = await db.auth.getSession();
+    if (error) throw error;
+    if (data.session) await enter(data.session.user);
+    else showAuth();
+  } catch (e) {
+    showAuth(`Could not connect to shared storage: ${e.message}`);
   }
 }
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  if (!db) return authmsg('Shared sync is not configured.');
+
+  const form = e.target;
+  const password = new FormData(form).get('password');
+  $('loginSubmit').disabled = true;
+  authmsg('Signing in...');
+
+  try {
+    const { data, error } = await db.auth.signInWithPassword({
+      email: SUPABASE_LOGIN_EMAIL,
+      password
+    });
+    if (error) throw error;
+    if (!data.user) throw Error('Sign-in returned no user.');
+    form.reset();
+    await enter(data.user);
+  } catch (e) {
+    authmsg(e.message);
+  } finally {
+    $('loginSubmit').disabled = false;
+  }
+};
+
+$('signOut').onclick = async () => {
+  if (channel) {
+    await db.removeChannel(channel);
+    channel = null;
+  }
+  const { error } = await db.auth.signOut();
+  if (error) return msg(error.message);
+  user = null;
+  role = null;
+  records = [];
+  showAuth('You have signed out.');
+};
 
 async function enter(u) {
   user = u;
   const { data, error } = await db.from('members').select('role').eq('id', u.id).single();
-  if (error || !data) {
+  if (error || !data || data.role !== 'owner') {
     await db.auth.signOut();
-    demo = true;
-    role = 'owner';
-    show();
-    await load();
+    user = null;
+    role = null;
+    showAuth(error ? `Access check failed: ${error.message}` : 'The shared password account must have the owner role.');
     return;
   }
   role = data.role;
@@ -97,7 +133,9 @@ async function enter(u) {
 }
 
 function show() {
+  $('auth').hidden = true;
   $('app').hidden = false;
+  $('signOut').hidden = false;
   $('editor').hidden = role !== 'owner';
   document.querySelectorAll('.owner-only').forEach(node => node.hidden = role !== 'owner');
   $('today').textContent = fmt(new Date()) + ' · UK time';
@@ -111,11 +149,6 @@ async function load() {
 }
 
 async function loadActivities() {
-  if (demo) {
-    try { records = JSON.parse(localStorage.getItem('progress-demo') || '[]'); }
-    catch { records = []; }
-    return;
-  }
   let all = [], from = 0;
   while (true) {
     const { data, error } = await db.from('activities')
@@ -135,15 +168,6 @@ async function loadActivities() {
 }
 
 async function loadPresence() {
-  if (demo) {
-    try {
-      presence = JSON.parse(localStorage.getItem('progress-demo-presence') || 'null') || { is_working: false, mode: 'Not working', started_at: null, updated_at: null };
-    } catch {
-      presence = { is_working: false, mode: 'Not working', started_at: null, updated_at: null };
-    }
-    renderPresence();
-    return;
-  }
   if (!db || !user) return;
 
   let query = db.from('presence_status').select('*').limit(1);
@@ -247,13 +271,6 @@ async function updatePresence(isWorking, mode = 'Focused work') {
     updated_at: new Date().toISOString()
   };
 
-  if (demo) {
-    presence = payload;
-    localStorage.setItem('progress-demo-presence', JSON.stringify(payload));
-    renderPresence();
-    return;
-  }
-
   const { error } = await db.from('presence_status').upsert({ owner_id: user.id, ...payload }, { onConflict: 'owner_id' });
   if (error) return msg(error.message);
   presence = payload;
@@ -262,14 +279,9 @@ async function updatePresence(isWorking, mode = 'Focused work') {
 
 async function remove(id) {
   if (!confirm('Delete this activity?')) return;
-  if (demo) {
-    records = records.filter(r => r.id !== id);
-    localStorage.setItem('progress-demo', JSON.stringify(records));
-  } else {
-    const { error } = await db.from('activities').delete().eq('id', id);
-    if (error) return msg(error.message);
-  }
-  load();
+  const { error } = await db.from('activities').delete().eq('id', id);
+  if (error) return msg(error.message);
+  await load();
 }
 
 $('entry').onsubmit = async e => {
@@ -285,13 +297,8 @@ $('entry').onsubmit = async e => {
       notes: f.get('notes')
     };
     if (!r.title) throw Error('Enter a title');
-    if (demo) {
-      records.push({ ...r, id: crypto.randomUUID(), created_at: new Date().toISOString() });
-      localStorage.setItem('progress-demo', JSON.stringify(records));
-    } else {
-      const { error } = await db.from('activities').insert({ ...r, owner_id: user.id });
-      if (error) throw error;
-    }
+    const { error } = await db.from('activities').insert({ ...r, owner_id: user.id });
+    if (error) throw error;
     e.target.reset();
     e.target.occurred.value = localInput(new Date());
     msg('Activity saved.');
