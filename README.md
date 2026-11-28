@@ -1,5 +1,5 @@
 # ProgressTrack
-A two-person dashboard with a softer, more whimsical UI. It opens directly to the dashboard, split into Baba's updates and Humayra's activity. Static website with optional Supabase storage and realtime updates. No paid APIs required.
+A two-person app where Maa and Baba can follow Humayra's weekly work and study progress. It opens directly to the dashboard, split into Baba's updates and Humayra's activity. Static website with optional Supabase storage and realtime updates. No paid APIs required.
 
 ## What's new in this version
 - Pastel pink / dreamy colour scheme inspired by your screenshot.
