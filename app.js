@@ -64,7 +64,7 @@ async function subscribe() {
   }
   channel = db.channel('progress-live')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'activities' }, () => load())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_presence' }, () => loadPresence())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'presence_status' }, () => loadPresence())
     .subscribe();
 }
 
@@ -192,10 +192,11 @@ async function loadActivities() {
 async function loadPresence() {
   if (!db) return;
 
-  const query = db.from('shared_presence').select('*').eq('id', 1);
+  let query = db.from('presence_status').select('*').limit(1);
+  if (role === 'owner' && user) query = query.eq('owner_id', user.id);
   const { data, error } = await query.maybeSingle();
   if (error) {
-    msg(error.message);
+    $('statusMsg').textContent = error.message;
     return;
   }
   presence = data || { is_working: false, mode: 'Not working', started_at: null, updated_at: null };
@@ -285,7 +286,10 @@ function renderPresence() {
 }
 
 async function updatePresence(isWorking, mode = 'Focused work') {
-  if (role !== 'owner' || !user) return msg('Sign in to edit the dashboard.');
+  if (role !== 'owner' || !user) {
+    $('statusMsg').textContent = 'Sign in to edit the dashboard.';
+    return;
+  }
 
   const payload = {
     is_working: !!isWorking,
@@ -294,10 +298,18 @@ async function updatePresence(isWorking, mode = 'Focused work') {
     updated_at: new Date().toISOString()
   };
 
-  const { error } = await db.from('shared_presence').upsert({ id: 1, ...payload }, { onConflict: 'id' });
-  if (error) return msg(error.message);
-  presence = payload;
-  renderPresence();
+  $('focusStart').disabled = true;
+  $('focusStop').disabled = true;
+  try {
+    const { error } = await db.from('presence_status').upsert({ owner_id: user.id, ...payload }, { onConflict: 'owner_id' });
+    if (error) throw error;
+    presence = payload;
+    $('statusMsg').textContent = 'Working status updated.';
+  } catch (e) {
+    $('statusMsg').textContent = `Could not update working status: ${e.message}`;
+  } finally {
+    renderPresence();
+  }
 }
 
 async function remove(id) {
