@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ProgressTrack</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page-glow glow-a"></div>
+  <div class="page-glow glow-b"></div>
+  <header>
+    <div>
+      <b>✦ ProgressTrack</b>
+      <small>Baba, Maa &amp; Humayra</small>
+    </div>
+  </header>
+
+  <main>
+    <div id="app">
+      <section class="panel update-banner" id="statusPanel">
+        <div class="status-copy">
+          <p class="eyebrow">Baba's updates</p>
+          <h2 id="workingHeadline">Currently resting</h2>
+          <p id="workingText">Humayra's current activity will appear here.</p>
+          <div class="status-pills">
+            <span class="pill" id="workingPill">Offline</span>
+            <span class="pill ghost" id="workingMode">Not working</span>
+          </div>
+          <div class="actions owner-only" id="ownerStatusActions">
+            <button id="focusStart" type="button">I'm working</button>
+            <button id="focusStop" type="button" class="secondary">I'm taking a break</button>
+          </div>
+        </div>
+        <div class="status-visuals" aria-hidden="true">
+          <img class="status-image resting-image" src="assets/resting.png" alt="">
+          <img class="status-image working-image" src="assets/studying.png" alt="">
+        </div>
+      </section>
+
+      <section class="activity-section">
+        <div class="intro">
+          <div>
+            <p class="eyebrow">Humayra's activity</p>
+            <h1>Her progress</h1>
+            <p id="today"></p>
+          </div>
+          <select id="period" aria-label="Activity period">
+            <option value="day">Today</option>
+            <option value="week" selected>This week</option>
+            <option value="month">This month</option>
+            <option value="all">All time</option>
+          </select>
+        </div>
+
+        <div id="stats" class="stats"></div>
+
+        <div class="layout">
+          <section class="panel" id="editor">
+            <h2>Log activity</h2>
+            <form id="entry">
+              <label>Category
+                <select name="category">
+                  <option>Job application</option>
+                  <option>Studying</option>
+                  <option>Course</option>
+                  <option>Work programme</option>
+                  <option>Other application</option>
+                  <option>Other work</option>
+                </select>
+              </label>
+              <label>Activity / title<input name="title" required maxlength="200" placeholder="e.g. Applied for admin role"></label>
+              <label>Date and time of activity<input name="occurred" type="datetime-local" required></label>
+              <label>Minutes spent<input name="minutes" type="number" min="0" max="10080" value="0" required></label>
+              <label>Status
+                <select name="status">
+                  <option>Completed</option>
+                  <option>Submitted</option>
+                  <option>In progress</option>
+                  <option>Interview</option>
+                  <option>Accepted</option>
+                  <option>Rejected</option>
+                </select>
+              </label>
+              <label>Notes<textarea name="notes" maxlength="4000" placeholder="What did you achieve?"></textarea></label>
+              <button>Save activity</button>
+            </form>
+
+            <hr>
+
+            <h2>Study timer</h2>
+            <div id="timer">00:00:00</div>
+            <div class="actions">
+              <button id="start" type="button">Start</button>
+              <button id="stop" type="button" class="secondary" disabled>Finish</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="intro">
+              <h2>Activity history</h2>
+              <button id="refresh" class="secondary" type="button">Refresh</button>
+            </div>
+            <div class="actions wrap-mobile">
+              <select id="filter" aria-label="Filter by category"><option value="">All categories</option></select>
+              <button id="export" class="secondary" type="button">Export CSV</button>
+            </div>
+            <p id="msg" role="status"></p>
+            <div id="history"></div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
